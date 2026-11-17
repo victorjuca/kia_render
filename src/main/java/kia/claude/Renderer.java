@@ -250,11 +250,18 @@ final class Renderer {
             g.drawImage(slot, 0, slotTop[b.g], null); g.setComposite(AlphaComposite.SrcOver);
         }
     }
-    /** Barra de carga, barra superior y linea de tiempo inferior (comunes a todas las pistas). */
+    /** Barra superior de progreso y linea de tiempo inferior (comunes a todas las pistas). */
     private void drawRest(Graphics2D g, double t) {
+        // Barra de espera con cuenta regresiva (solo en huecos largos, ver U.GAP). bar = {inicio, fin, entrada}:
+        // termina en 'fin' = entrada - LEAD_P, o sea justo antes de que aparezca la letra, para no encimarse
+        // con el texto; el contador sigue marcando los segundos que faltan para la entrada real.
         double[] bar = null; for (double[] x : bars) if (x[0] <= t && t < x[1]) { bar = x; break; }
-        if (bar != null) {                                                        // barra de carga con cuenta regresiva
-            double fr = (t - bar[0]) / (bar[1] - bar[0]), ba = Math.min(1.0, (bar[1] - t) / U.LEAD_P), rem = bar[1] - t; int bx = (W - bw) / 2, by = bcy - bh / 2;
+        if (bar != null) {
+            double entrada = bar.length > 2 ? bar[2] : bar[1];
+            double fr = (t - bar[0]) / Math.max(bar[1] - bar[0], .01);                // llenado
+            double ba = Math.min(1.0, (bar[1] - t) / U.BAR_FADE);                     // se apaga al final
+            double rem = entrada - t;
+            int bx = (W - bw) / 2, by = bcy - bh / 2;
             if (ba < 1) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) ba));
             g.setColor(new Color(140, 140, 150)); g.fill(new RoundRectangle2D.Double(bx, by, bw, bh, 10, 10));
             if (fr > .01) { g.setColor(new Color(143, 26, 16)); g.fill(new RoundRectangle2D.Double(bx, by, Math.max(6, (int) (bw * fr)), bh, 10, 10)); }

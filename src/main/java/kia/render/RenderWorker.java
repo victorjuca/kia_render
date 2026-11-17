@@ -149,7 +149,7 @@ public class RenderWorker {
     private String etiqueta(Fila.Proceso p) {
         try {
             Optional<Fila.Cancion> c = p.cancionId() != null && p.cancionId() > 0 ? fila.cancionPorId(p.cancionId()) : Optional.empty();
-            if (c.isEmpty()) {
+            if (c.isEmpty() && p.path() != null && !p.path().isBlank()) {
                 java.io.File f = Proyecto.resolver(p.path(), cfg.getPathMain(), cfg.getPathMainAlias());
                 java.io.File carpeta = f.getParentFile();
                 if (carpeta != null && Proyecto.esKey(carpeta.getName())) {

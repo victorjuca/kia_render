@@ -32,8 +32,8 @@ final class PreviewPanel extends JPanel {
         tb.sort(Comparator.comparingDouble(b -> b.first)); List<double[]> bars = new ArrayList<>(); double last = Double.NaN;
         for (int i = 0; i < tb.size(); i++) {
             Block b = tb.get(i);
-            if (i == 0) { if (b.first > 1.5) bars.add(new double[]{0.0, b.first}); }
-            else if (b.first - last >= U.GAP) bars.add(new double[]{last + U.BAR_DELAY, b.first});
+            if (i == 0) { if (b.first >= U.GAP) U.addBar(bars, 0.0, b.first); }
+            else if (b.first - last >= U.GAP) U.addBar(bars, last + U.BAR_DELAY, b.first);
             last = Double.isNaN(last) ? b.last : Math.max(last, b.last);
         }
         return bars;

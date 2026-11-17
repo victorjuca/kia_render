@@ -27,15 +27,12 @@ public record Proyecto(File carpeta) {
 
     /**
      * Ruta guardada en bitacora_proceso (en Windows: C:\...\karaoke_ia\KEY\songini.txt) -> ruta en este equipo.
-     * Si ya existe tal cual se usa asi; si empieza con alguna de las raices conocidas se cambia por PATH_MAIN.
+     * Los alias tienen prioridad sobre la existencia del archivo: si la ruta coincide con un alias conocido
+     * siempre se redirige a PATH_MAIN, aunque la carpeta del colaborador este sincronizada en este equipo.
      */
     public static File resolver(String pathBitacora, String pathMain, List<String> alias) {
         if (pathBitacora == null || pathBitacora.isBlank()) {
             throw new IllegalArgumentException("El proceso no trae ruta");
-        }
-        File tal = new File(pathBitacora);
-        if (tal.exists()) {
-            return tal;
         }
         String texto = pathBitacora.replace('/', '\\');
         for (String raiz : alias) {
@@ -55,7 +52,8 @@ public record Proyecto(File carpeta) {
         if (partes.length >= 2 && esKey(partes[partes.length - 2])) {
             return new File(new File(pathMain, partes[partes.length - 2].toUpperCase(Locale.ROOT)), partes[partes.length - 1]);
         }
-        return tal;
+        // si no coincide con ningun alias: usar la ruta tal cual (p.ej. ya apunta directamente a pathMain)
+        return new File(pathBitacora);
     }
 
     public String key() {

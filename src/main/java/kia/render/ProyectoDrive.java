@@ -78,6 +78,12 @@ public class ProyectoDrive {
         if (a == null || a.borrado() || a.driveId() == null || a.driveId().isBlank()) {
             return false;
         }
+        // un archivo en la papelera de Drive se sigue pudiendo bajar por su id: sin esto, borrar los proyectos en
+        // Drive no servia de nada mientras no se vaciara la papelera
+        if (enPapelera(a.driveId())) {
+            throw new IOException(key + "/" + nombre + " está en la papelera de Drive: no se baja. Si la canción ya "
+                    + "terminó, márcala como Terminada en KIA; si no, sácala de la papelera.");
+        }
         Path tmp = Files.createTempFile(Carpetas.temp().toPath(), "drive-", ".part");
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(api + "/drive/v3/files/" + a.driveId() + "?alt=media"))
@@ -107,6 +113,22 @@ public class ProyectoDrive {
             throw new IllegalStateException(e);
         } finally {
             Files.deleteIfExists(tmp);
+        }
+    }
+
+    /** true si el archivo existe pero esta en la papelera de Drive. */
+    private boolean enPapelera(String id) throws IOException {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(api + "/drive/v3/files/" + id + "?fields=id,trashed"))
+                    .header("Authorization", "Bearer " + token()).timeout(Duration.ofSeconds(30)).GET().build();
+            HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (r.statusCode() != 200) {
+                return false;   // 404 u otro error: lo reporta la descarga
+            }
+            return r.body().replace(" ", "").contains("\"trashed\":true");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrumpido", e);
         }
     }
 

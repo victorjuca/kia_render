@@ -159,7 +159,39 @@ public class Fila {
     }
 
     public void terminar(Proceso p) throws SQLException {
-        arreglo("select * from spu_termino_proceso(?, ?)", p.path(), p.tipo());
+        // spu_termino_proceso identifica el proceso por su path. Los procesos encolados desde el web
+        // llegan sin path y kia-render lo escribe al ubicar el proyecto, asi que aqui se relee.
+        String path = p.path() == null || p.path().isBlank() ? pathDe(p.id()) : p.path();
+        if (path == null || path.isBlank()) {
+            throw new SQLException("El proceso " + p.id() + " no tiene ruta en la bitácora; no se puede marcar como terminado.");
+        }
+        arreglo("select * from spu_termino_proceso(?, ?)", path, p.tipo());
+    }
+
+    /** Ruta guardada en la bitacora para ese proceso (null si no tiene). */
+    public String pathDe(int idProceso) throws SQLException {
+        try (Connection c = ds.getConnection();
+                PreparedStatement ps = c.prepareStatement("select path from bitacora_proceso where id = ?")) {
+            ps.setInt(1, idProceso);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    /** Guarda la ruta que kia-render calculo para un proceso que se encolo sin ella (lo hace el web). */
+    public void fijaPath(int idProceso, String path) {
+        try (Connection c = ds.getConnection();
+                PreparedStatement ps = c.prepareStatement(
+                        "update bitacora_proceso set path = ? where id = ? and coalesce(trim(path), '') = ''")) {
+            ps.setString(1, path);
+            ps.setInt(2, idProceso);
+            if (ps.executeUpdate() > 0) {
+                log.info("Proceso #{}: se guardo la ruta calculada {}", idProceso, path);
+            }
+        } catch (SQLException e) {
+            log.warn("No se pudo guardar la ruta calculada del proceso {}: {}", idProceso, e.getMessage());
+        }
     }
 
     public void error(int idProceso, String mensaje) {

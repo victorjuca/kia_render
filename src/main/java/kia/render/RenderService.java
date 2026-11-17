@@ -152,10 +152,20 @@ public class RenderService {
         }
     }
 
-    /** Carpeta del proyecto: la de la ruta de la bitacora (…/KEY/archivo) o, si no, la key de la cancion_id. */
+    /**
+     * Carpeta del proyecto: la de la ruta de la bitacora (…/KEY/archivo) o, si no, la key de la cancion_id.
+     * El proceso puede venir SIN ruta (lo encolo el web, que no conoce las rutas de este equipo): en ese caso
+     * se arma sola con la key de la cancion, PATH_MAIN/<KEY>, igual que ProyectoCancion.nuevo(key) de kia.
+     */
     Proyecto ubica(Fila.Proceso p) throws IOException, SQLException {
-        File archivo = Proyecto.resolver(p.path(), cfg.getPathMain(), cfg.getPathMainAlias());
-        File carpeta = archivo.isDirectory() ? archivo : archivo.getParentFile();
+        boolean sinRuta = p.path() == null || p.path().isBlank();
+        File archivo = sinRuta ? null : Proyecto.resolver(p.path(), cfg.getPathMain(), cfg.getPathMainAlias());
+        if (sinRuta) {
+            log.info("ubica: el proceso #{} no trae ruta; se usa la key de la canción {}", p.id(), p.cancionId());
+        } else {
+            log.info("ubica: path bitacora='{}' -> resuelto='{}'", p.path(), archivo);
+        }
+        File carpeta = archivo == null ? null : archivo.isDirectory() ? archivo : archivo.getParentFile();
         if (carpeta != null && Proyecto.esKey(carpeta.getName())) {
             Proyecto proy = new Proyecto(carpeta);
             if (proy.existe()) {
@@ -171,6 +181,9 @@ public class RenderService {
             if (c.isPresent() && Proyecto.esKey(c.get().key())) {
                 Proyecto proy = Proyecto.deKey(cfg.getPathMain(), c.get().key());
                 if (proy.existe()) {
+                    if (sinRuta) {
+                        fila.fijaPath(p.id(), proy.songIni().getAbsolutePath());
+                    }
                     return proy;
                 }
             }
@@ -183,10 +196,18 @@ public class RenderService {
             log.info("El proyecto {} no está en esta máquina: se busca en Drive", local.key());
             proyectoDrive.asegura(local.carpeta(), List.of(Proyecto.MP3), local.key());
             if (local.existe()) {
+                if (sinRuta) {
+                    fila.fijaPath(p.id(), local.songIni().getAbsolutePath());
+                }
                 return local;
             }
         }
-        throw new IOException("No se encontró el proyecto (formato KARAOKE IA/KEY con main.mp3) en esta máquina ni en Drive: " + p.path()
+        String origen = sinRuta
+                ? "el proceso no trae ruta y " + (key == null
+                        ? "la canción " + p.cancionId() + " no tiene key en la base"
+                        : "la key " + key + " no existe en PATH_MAIN ni en Drive")
+                : p.path();
+        throw new IOException("No se encontró el proyecto (formato KARAOKE IA/KEY con main.mp3) en esta máquina ni en Drive: " + origen
                 + ". Los proyectos del formato anterior se renderizan desde kia.");
     }
 

@@ -19,10 +19,23 @@ import java.util.Map;
 //  UTILIDADES Y CONSTANTES
 // ====================================================================================================
 final class U {
-    static final double LEAD_P = 1.2, FADE_IN = .6, FADE_OUT = .5, GAP = 8.0, BAR_DELAY = .8; static double LINE_SP = 1.45;
+    static final double LEAD_P = 1.2, FADE_IN = .6, FADE_OUT = .5, GAP = 7.0, BAR_DELAY = .8; static double LINE_SP = 1.45;
+    /** Barra de espera: se apaga este tiempo antes de que aparezca la letra, y no se pone si dura menos de BAR_MIN. */
+    static final double BAR_FADE = .35, BAR_MIN = 1.0;
     static final double MK_APPROACH = 1.3, MK_TRAVEL = .08, MK_HOLD = .45, MK_FADE = .15, ARROW_T = .95, ARROW_A = .0105;
     static final double HIT_X = .122, ARROW_X = .10, SPEED = .29, MAX_TEXT_W = .90;
     static final int SR = 44100;
+
+    /**
+     * Agrega la barra de espera de un hueco: va de {@code ini} hasta que aparece la letra
+     * ({@code entrada - LEAD_P}), nunca hasta la primera palabra, para que no se encime con el texto.
+     * El tercer valor es la entrada real, que es a lo que cuenta el contador.
+     * No se agrega si quedaria demasiado corta para alcanzar a leerse.
+     */
+    static void addBar(java.util.List<double[]> bars, double ini, double entrada) {
+        double fin = entrada - LEAD_P;
+        if (fin - ini >= BAR_MIN) bars.add(new double[]{ini, fin, entrada});
+    }
 
     static double clamp(double v, double a, double b) { return Math.max(a, Math.min(b, v)); }
     static int clamp(int v, int a, int b) { return Math.max(a, Math.min(b, v)); }
@@ -45,13 +58,44 @@ final class U {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), a);
     }
 
-    /** Busca un ejecutable en el PATH (ffmpeg, ffprobe). */
+    /** Como instalar ffmpeg (u otro) segun el sistema operativo, para el mensaje de error. */
+    static String comoInstalar(String paquete) {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        if (os.contains("win")) return "winget install " + (paquete.equals("ffmpeg") ? "Gyan.FFmpeg" : paquete);
+        if (os.contains("mac")) return "brew install " + paquete;
+        return "sudo apt install " + paquete + "  (o el gestor de paquetes de tu distro)";
+    }
+
+    /**
+     * Carpetas donde puede estar un binario aunque no salga en el PATH que ve esta app: una app grafica en
+     * Mac/Linux (lanzada desde Finder, NetBeans, un .app...) no hereda el PATH de la terminal
+     * (.zshrc/.bash_profile), asi que aunque "which ffmpeg" funcione en la Terminal, Java puede no verlo.
+     * Aqui se revisan tambien las rutas tipicas de Homebrew (Apple Silicon e Intel) y Linux.
+     */
+    private static final String[] CARPETAS_EXTRA = {
+        "/opt/homebrew/bin", "/opt/homebrew/sbin",      // Homebrew en Apple Silicon
+        "/usr/local/bin", "/usr/local/sbin",            // Homebrew en Mac Intel, y Linux instalado a mano
+        "/usr/bin", "/usr/sbin", "/bin", "/sbin",       // Linux de paquete (apt/dnf...)
+        "/snap/bin",                                     // Linux via snap
+        System.getProperty("user.home") + "/.local/bin" // pip --user, etc.
+    };
+
+    /** Busca un ejecutable en el PATH; si ahi no esta, en las carpetas tipicas donde Mac/Linux lo instalan. */
     static File which(String name) {
-        String path = System.getenv("PATH"); if (path == null) return null;
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
-        for (String d : path.split(File.pathSeparator)) {
-            File f = new File(d.replace("\"", ""), win ? name + ".exe" : name);
-            if (f.isFile()) return f;
+        String nombreExe = win ? name + ".exe" : name;
+        String path = System.getenv("PATH");
+        if (path != null) {
+            for (String d : path.split(File.pathSeparator)) {
+                File f = new File(d.replace("\"", ""), nombreExe);
+                if (f.isFile()) return f;
+            }
+        }
+        if (!win) {
+            for (String d : CARPETAS_EXTRA) {
+                File f = new File(d, name);
+                if (f.isFile()) return f;
+            }
         }
         return null;
     }

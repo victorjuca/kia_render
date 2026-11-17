@@ -103,8 +103,8 @@ final class Lyr {
             b.show = Math.max(lastG.getOrDefault(b.g, -1e9), b.first - U.LEAD_P);
             if (!preview && i > 0) b.show = Math.max(b.show, timed.get(i - 1).last);
             lastG.put(b.g, b.hide);
-            if (i == 0) { if (b.first > 1.5) bars.add(new double[]{0.0, b.first}); }
-            else if (b.first - timed.get(i - 1).last >= U.GAP) bars.add(new double[]{timed.get(i - 1).last + U.BAR_DELAY, b.first});
+            if (i == 0) { if (b.first >= U.GAP) U.addBar(bars, 0.0, b.first); }
+            else if (b.first - timed.get(i - 1).last >= U.GAP) U.addBar(bars, timed.get(i - 1).last + U.BAR_DELAY, b.first);
         }
     }
 }
