@@ -29,6 +29,14 @@ public class RenderProperties {
     /** Candado en la base para que esta maquina corra un solo proceso a la vez entre todos los servicios. */
     private boolean unProcesoPorMaquina = true;
     private double whisperProbabilidad = 0.60;
+    /** Limite de tiempo por proceso (tipo_proceso.duracion, en minutos). false lo apaga por completo. */
+    private boolean limiteActivo = true;
+    /** Multiplicador sobre tipo_proceso.duracion (1.5 = 50% de holgura sin tocar la base). */
+    private double limiteFactor = 1;
+    /** Segundos que se le dan al render para reaccionar al interrumpirlo; luego se reinicia el servicio. */
+    private int limiteGraciaSeg = 60;
+    /** Cada cuanto se barren los procesos colgados de cualquier maquina (sps_barre_procesos_vencidos). */
+    private int barridoSeg = 60;
 
     public String getMaquinaId() { return maquinaId; }
     public void setMaquinaId(String v) { maquinaId = v == null ? "" : v.trim(); }
@@ -62,4 +70,12 @@ public class RenderProperties {
     public void setUnProcesoPorMaquina(boolean v) { unProcesoPorMaquina = v; }
     public double getWhisperProbabilidad() { return whisperProbabilidad; }
     public void setWhisperProbabilidad(double v) { whisperProbabilidad = v; }
+    public boolean isLimiteActivo() { return limiteActivo; }
+    public void setLimiteActivo(boolean v) { limiteActivo = v; }
+    public double getLimiteFactor() { return limiteFactor; }
+    public void setLimiteFactor(double v) { limiteFactor = v; }
+    public int getLimiteGraciaSeg() { return limiteGraciaSeg; }
+    public void setLimiteGraciaSeg(int v) { limiteGraciaSeg = v; }
+    public int getBarridoSeg() { return barridoSeg; }
+    public void setBarridoSeg(int v) { barridoSeg = v; }
 }

@@ -168,6 +168,41 @@ public class Fila {
         arreglo("select * from spu_termino_proceso(?, ?)", path, p.tipo());
     }
 
+    /**
+     * Manda a "Proceso sin terminar" los procesos que se quedaron En Proceso mas alla de su limite. Cubre lo
+     * que el vigilante no alcanza: la maquina se apago, el contenedor murio con kill -9 o se perdio la
+     * conexion justo antes de marcar el proceso. Regresa cuantos barrio. Si la funcion todavia no existe en
+     * la base no pasa nada: se registra en debug y se sigue.
+     */
+    public int barreVencidos() {
+        try (Connection c = ds.getConnection();
+                PreparedStatement ps = c.prepareStatement("select sps_barre_procesos_vencidos()")) {
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            log.debug("No se pudo barrer los procesos vencidos", e);
+            return 0;
+        }
+    }
+
+    /**
+     * tipo_proceso.duracion: minutos que puede durar ese tipo de proceso (0 = sin limite). Se consulta cada
+     * vez (es una lectura minima) para que al cambiar el valor en la base no haya que reiniciar el servicio.
+     */
+    public int limiteMinutos(int tipo) {
+        try (Connection c = ds.getConnection();
+                PreparedStatement ps = c.prepareStatement("select duracion from tipo_proceso where id = ?")) {
+            ps.setInt(1, tipo);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            log.warn("No se pudo leer el límite del tipo de proceso {}: se ejecuta sin límite", tipo, e);
+            return 0;
+        }
+    }
+
     /** Ruta guardada en la bitacora para ese proceso (null si no tiene). */
     public String pathDe(int idProceso) throws SQLException {
         try (Connection c = ds.getConnection();

@@ -7,6 +7,10 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      # MISMA zona que la base: fecha_hora_estado y estado_proceso_bitacora son "timestamp without time zone",
+      # y el driver JDBC le fija a la sesion la zona de la JVM. Sin esto la JVM arranca en UTC y este servicio
+      # escribe los sellos 6 horas adelantados respecto a lo que escriben kia y el worker de Python.
+      TZ: America/Mexico_City
       # dentro del contenedor (los volumenes de abajo); el .env puede traer las de Windows
       PATH_MAIN: /data/karaoke_ia
       KIA_TEMP: /data/kia_temp
