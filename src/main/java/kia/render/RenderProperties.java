@@ -35,6 +35,9 @@ public class RenderProperties {
     private double limiteFactor = 1;
     /** Segundos que se le dan al render para reaccionar al interrumpirlo; luego se reinicia el servicio. */
     private int limiteGraciaSeg = 60;
+
+    /** Minutos que se usan cuando tipo_proceso.duracion es 0 o no se pudo leer (0 = sin limite). */
+    private int limiteDefaultMin = 90;
     /** Cada cuanto se barren los procesos colgados de cualquier maquina (sps_barre_procesos_vencidos). */
     private int barridoSeg = 60;
 
@@ -74,6 +77,8 @@ public class RenderProperties {
     public void setLimiteActivo(boolean v) { limiteActivo = v; }
     public double getLimiteFactor() { return limiteFactor; }
     public void setLimiteFactor(double v) { limiteFactor = v; }
+    public int getLimiteDefaultMin() { return limiteDefaultMin; }
+    public void setLimiteDefaultMin(int v) { limiteDefaultMin = v; }
     public int getLimiteGraciaSeg() { return limiteGraciaSeg; }
     public void setLimiteGraciaSeg(int v) { limiteGraciaSeg = v; }
     public int getBarridoSeg() { return barridoSeg; }

@@ -158,6 +158,24 @@ public class Fila {
         return r.ok() && "true".equalsIgnoreCase(r.get(3));
     }
 
+    /**
+     * Marca una etapa del avance de la cancion (ver sql/avance_canciones.sql de kia_web_php_2).
+     *
+     * El porcentaje no se calcula aqui: la base lo recalcula sola al registrarse la etapa.
+     * Si falla solo se avisa, porque el render ya termino bien y el avance se puede
+     * recalcular despues; tumbar el proceso por esto seria peor.
+     */
+    public void etapaAvance(Integer cancionId, String etapa) {
+        if (cancionId == null || cancionId <= 0) {
+            return;
+        }
+        try {
+            arreglo("select spi_accion_cancion(?, ?::text, ?, ?::text)", cancionId, etapa, 0, "kia-render");
+        } catch (Exception e) {
+            log.warn("No se pudo registrar la etapa {} de la cancion {}: {}", etapa, cancionId, e.getMessage());
+        }
+    }
+
     public void terminar(Proceso p) throws SQLException {
         // spu_termino_proceso identifica el proceso por su path. Los procesos encolados desde el web
         // llegan sin path y kia-render lo escribe al ubicar el proyecto, asi que aqui se relee.
@@ -181,7 +199,10 @@ public class Fila {
                 return rs.next() ? rs.getInt(1) : 0;
             }
         } catch (SQLException e) {
-            log.debug("No se pudo barrer los procesos vencidos", e);
+            // si la funcion no existe en la base nadie manda a "Proceso sin terminar" los procesos de
+            // maquinas que murieron: hay que verlo en el log, no esconderlo en debug
+            log.warn("No se pudo barrer los procesos vencidos ({}): los procesos colgados de otras máquinas "
+                    + "se quedarán En Proceso hasta que exista sps_barre_procesos_vencidos en la base", e.getMessage());
             return 0;
         }
     }
@@ -235,11 +256,24 @@ public class Fila {
         if (m.length() > 255) {
             m = m.substring(0, 120) + "..." + m.substring(m.length() - 130);
         }
-        try {
-            arreglo("select * from spu_error_proceso(?, ?)", idProceso, m);
-        } catch (SQLException e) {
-            log.error("No se pudo marcar con error el proceso {}", idProceso, e);
+        // si esto falla el proceso se queda En Proceso para siempre, asi que se reintenta antes de rendirse
+        for (int intento = 1; intento <= 3; intento++) {
+            try {
+                arreglo("select * from spu_error_proceso(?, ?)", idProceso, m);
+                return;
+            } catch (SQLException e) {
+                log.error("Intento {}/3: no se pudo marcar como sin terminar el proceso {}", intento, idProceso, e);
+                if (intento < 3) {
+                    try {
+                        Thread.sleep(2000L * intento);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
+            }
         }
+        log.error("El proceso {} se queda En Proceso: lo tiene que barrer sps_barre_procesos_vencidos", idProceso);
     }
 
     // ------------------------------------------------------------------ cancion

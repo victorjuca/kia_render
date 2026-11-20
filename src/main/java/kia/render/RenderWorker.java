@@ -150,6 +150,7 @@ public class RenderWorker {
                 return;
             }
             fila.terminar(p);
+            fila.etapaAvance(p.cancionId(), "renderizar");
             log.info("== Terminado #{} {} en {} s", p.id(), nombre, Duration.between(inicio, Instant.now()).toSeconds());
         } catch (Exception e) {
             if (deteniendo.get()) {
@@ -176,6 +177,15 @@ public class RenderWorker {
             return 0;
         }
         int minutos = fila.limiteMinutos(p.tipo());
+        if (minutos <= 0) {
+            // el tipo no tiene duracion configurada en la base: sin un limite el proceso se queda
+            // En Proceso para siempre si se cuelga, asi que se usa el default del servicio
+            minutos = cfg.getLimiteDefaultMin();
+            if (minutos > 0) {
+                log.warn("El tipo de proceso {} no tiene duracion en la base; se usa el límite por defecto de {} min",
+                        p.tipo(), minutos);
+            }
+        }
         return minutos > 0 ? (long) (minutos * 60 * cfg.getLimiteFactor()) : 0;
     }
 

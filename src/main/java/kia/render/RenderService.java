@@ -56,10 +56,10 @@ public class RenderService {
                 .orElseThrow(() -> new IOException("No se encontró en la base la canción con key " + proy.key()));
         File[] finales = proy.finales(c);
 
-        if (completos(finales) && (alDia(proy, finales) || !urlsCompletas(c))) {
-            // ya se habian generado (p. ej. fallo la subida) y nada del proyecto cambio despues: solo se suben a Drive.
-            // Para forzar otro render se borran los dos videos de la carpeta del proyecto.
-            progreso.accept("Los videos ya existen y están al día; solo se suben a Drive");
+        if (completos(finales) && !urlsCompletas(c)) {
+            // los videos ya se habian generado y falto subirlos (fallo la subida): solo se reintenta Drive.
+            // En cualquier otro caso renderizar siempre recrea los videos, porque el proyecto pudo haberse modificado.
+            progreso.accept("Los videos ya existen y falta subirlos; solo se suben a Drive");
         } else {
             genera(proy, c, finales, progreso, cancelado);
         }
