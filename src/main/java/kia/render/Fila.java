@@ -177,13 +177,29 @@ public class Fila {
     }
 
     public void terminar(Proceso p) throws SQLException {
-        // spu_termino_proceso identifica el proceso por su path. Los procesos encolados desde el web
-        // llegan sin path y kia-render lo escribe al ubicar el proyecto, asi que aqui se relee.
-        String path = p.path() == null || p.path().isBlank() ? pathDe(p.id()) : p.path();
-        if (path == null || path.isBlank()) {
-            throw new SQLException("El proceso " + p.id() + " no tiene ruta en la bitácora; no se puede marcar como terminado.");
+        // Se termina ESE proceso por su id. spu_termino_proceso busca por path + tipo (LIMIT 1, sin orden): si la
+        // cancion ya tenia otro render con la misma ruta, terminaba el viejo y el nuevo se quedaba En Proceso.
+        try (Connection c = ds.getConnection()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement up = c.prepareStatement(
+                    "update bitacora_proceso set estado_proceso_id = 3, fecha_hora_estado = now() where id = ?");
+                    PreparedStatement hist = c.prepareStatement(
+                            "insert into estado_proceso_bitacora (bitacora_proceso_id, estado_proceso_id, fecha_hora) "
+                            + "values (?, 3, date_trunc('second', now()))")) {
+                up.setInt(1, p.id());
+                if (up.executeUpdate() == 0) {
+                    throw new SQLException("No existe el proceso " + p.id() + " en la bitácora");
+                }
+                hist.setInt(1, p.id());
+                hist.executeUpdate();
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
         }
-        arreglo("select * from spu_termino_proceso(?, ?)", path, p.tipo());
     }
 
     /**
